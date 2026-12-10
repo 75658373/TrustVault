@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrustVault · Zero-Trust Document Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTH GATE -->
+  <section id="auth-view" class="auth-shell hidden">
+    <div class="auth-grid">
+      <div class="auth-manifesto">
+        <div class="brand-mark">
+          <span class="seal-icon" aria-hidden="true">◈</span>
+          <div>
+            <span class="brand-name">TRUSTVAULT</span>
+            <span class="brand-sub">CRYPTOGRAPHIC DOCUMENT LEDGER</span>
+          </div>
+        </div>
+        <h1 class="manifesto-title">Confidential sharing where revocation is absolute.</h1>
+        <p class="manifesto-copy">
+          Every document starts strictly private. Permissions are enforced server-side on every byte read,
+          revocation terminates every token and ID instantaneously, and every security event is sealed
+          into a SHA-256 hash-chained append-only ledger.
+        </p>
+
+        <div class="guarantee-cards">
+          <div class="g-card">
+            <span class="g-code">G1</span>
+            <div>
+              <strong>Server-Enforced Isolation</strong>
+              <p>Blobs live outside web roots and require live session + grant verification per request.</p>
+            </div>
+          </div>
+          <div class="g-card">
+            <span class="g-code">G2</span>
+            <div>
+              <strong>Instant Revocation</strong>
+              <p>Revoking access kills direct IDs and share links immediately with zero cache retention.</p>
+            </div>
+          </div>
+          <div class="g-card">
+            <span class="g-code">G3–G4</span>
+            <div>
+              <strong>View vs. Download &amp; Owner Control</strong>
+              <p>View-only recipients are blocked from download endpoints; only owners manage sharing.</p>
+            </div>
+          </div>
+          <div class="g-card">
+            <span class="g-code">G5</span>
+            <div>
+              <strong>Tamper-Evident Audit Chain</strong>
+              <p>Every action appends a hash-linked entry protected by database triggers against mutation.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-card">
+        <div id="pending-share-banner" class="pending-share-banner hidden">
+          Sign in or create an account to verify your identity for the shared document link.
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button id="tab-login" class="auth-tab active" type="button" role="tab" aria-selected="true">Sign In</button>
+          <button id="tab-signup" class="auth-tab" type="button" role="tab" aria-selected="false">Create Account</button>
+        </div>
+
+        <form id="login-form" class="auth-form">
+          <div class="field">
+            <label for="login-email">Work Email</label>
+            <input id="login-email" type="email" autocomplete="email" placeholder="alice@company.com" required />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Authenticate Session</button>
+        </form>
+
+        <form id="signup-form" class="auth-form hidden">
+          <div class="field">
+            <label for="signup-name">Full Name</label>
+            <input id="signup-name" type="text" autocomplete="name" placeholder="Alice Vance" required maxlength="100" />
+          </div>
+          <div class="field">
+            <label for="signup-email">Work Email</label>
+            <input id="signup-email" type="email" autocomplete="email" placeholder="alice@company.com" required maxlength="254" />
+          </div>
+          <div class="field">
+            <label for="signup-password">Password (min 8 characters)</label>
+            <input id="signup-password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="128" />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Create Vault Account</button>
+        </form>
+
+        <p class="auth-footnote">
+          Passwords are derived with <code>scrypt</code>. Sessions use server-verified <code>HttpOnly</code> tokens.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUTHENTICATED WORKSPACE -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-inline">
+          <span class="seal-icon" aria-hidden="true">◈</span>
+          <span class="brand-name">TRUSTVAULT</span>
+        </div>
+        <nav class="nav-pills" aria-label="Workspace navigation">
+          <button id="nav-docs" class="nav-pill active" type="button">My Documents</button>
+          <button id="nav-audit" class="nav-pill" type="button">Audit Ledger</button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <button id="chain-badge" class="chain-badge" type="button" title="Click to verify SHA-256 audit chain">
+          <span class="dot"></span>
+          <span id="chain-badge-text">VERIFYING CHAIN...</span>
+        </button>
+        <div class="user-pill">
+          <span id="user-display-name" class="user-name"></span>
+          <span id="user-email-badge" class="mono muted"></span>
+          <span id="user-role-badge" class="role-tag"></span>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- MY DOCUMENTS PANEL -->
+      <section id="panel-docs" class="workspace-panel">
+        <div class="upload-banner">
+          <div class="upload-intro">
+            <h2>Deposit Confidential Document</h2>
+            <p>Stored outside public web roots with SHA-256 verification. <span class="badge badge-neutral">Private by default</span></p>
+          </div>
+          <form id="upload-form" class="upload-controls">
+            <input id="upload-title" type="text" placeholder="Optional document title..." maxlength="160" />
+            <label class="file-picker">
+              <input id="upload-file" type="file" required />
+              <span id="upload-file-label">Choose file (max 25 MB)</span>
+            </label>
+            <button id="upload-submit" class="btn btn-primary" type="submit">Upload to Vault</button>
+          </form>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <div>
+              <h3>Owned by You</h3>
+              <p class="muted">You control sharing, revocation, audit inspection, and deletion.</p>
+            </div>
+            <span id="owned-count" class="count-pill">0</span>
+          </div>
+          <div id="owned-list" class="doc-grid"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <div>
+              <h3>Shared With You</h3>
+              <p class="muted">Access is enforced server-side on every view or download request.</p>
+            </div>
+            <span id="shared-count" class="count-pill">0</span>
+          </div>
+          <div id="shared-list" class="doc-grid"></div>
+        </div>
+      </section>
+
+      <!-- AUDIT LEDGER PANEL -->
+      <section id="panel-audit" class="workspace-panel hidden">
+        <div class="audit-header-card">
+          <div>
+            <h2>Append-Only Audit Ledger</h2>
+            <p class="muted">
+              Every login, upload, share, view, download, revoke, and delete writes exactly one SHA-256 chained record.
+              Database triggers forbid <code>UPDATE</code> and <code>DELETE</code>.
+            </p>
+          </div>
+          <div class="audit-actions">
+            <button id="verify-chain-btn" class="btn btn-emerald" type="button">Verify Hash Chain</button>
+          </div>
+        </div>
+
+        <div id="verify-result-bar" class="verify-bar hidden"></div>
+
+        <div class="audit-filters">
+          <select id="audit-filter-action" aria-label="Filter by action">
+            <option value="">All actions</option>
+            <option value="upload">upload</option>
+            <option value="share">share</option>
+            <option value="revoke">revoke</option>
+            <option value="view">view</option>
+            <option value="download">download</option>
+            <option value="delete">delete</option>
+            <option value="login">login</option>
+            <option value="signup">signup</option>
+            <option value="logout">logout</option>
+          </select>
+          <input id="audit-filter-doc" type="text" placeholder="Filter by Document ID (UUID)..." />
+          <button id="audit-apply-filter" class="btn btn-ghost btn-sm" type="button">Apply Filter</button>
+          <button id="audit-clear-filter" class="btn btn-ghost btn-sm" type="button">Reset</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Seq</th>
+                <th>Timestamp (UTC)</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Document</th>
+                <th>Target / Level</th>
+                <th>Chain Hash (SHA-256)</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SHARE & ACCESS CONTROL DRAWER -->
+  <div id="share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card modal-drawer">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">OWNER ACCESS CONTROL</span>
+          <h3 id="share-modal-title">Manage Sharing</h3>
+        </div>
+        <button id="share-modal-close" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+
+      <form id="share-grant-form" class="share-form">
+        <div class="field">
+          <label for="share-email">Colleague Email</label>
+          <input id="share-email" type="email" placeholder="colleague@company.com" required />
+        </div>
+        <div class="field">
+          <label for="share-permission">Permission Level</label>
+          <select id="share-permission">
+            <option value="view">View Only (blocks download)</option>
+            <option value="download">View &amp; Download</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Grant Access</button>
+      </form>
+
+      <div class="share-lists">
+        <h4>Active &amp; Historical Grants</h4>
+        <div id="share-grants-list" class="grants-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROTECTED DOCUMENT VIEWER MODAL -->
+  <div id="viewer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="viewer-title">
+    <div class="modal-card modal-viewer">
+      <div class="modal-header">
+        <div>
+          <span id="viewer-mode-badge" class="badge">VIEW</span>
+          <h3 id="viewer-title">Document Preview</h3>
+          <p id="viewer-meta" class="mono muted"></p>
+        </div>
+        <div class="viewer-controls">
+          <button id="viewer-download-btn" class="btn btn-emerald btn-sm hidden" type="button">Download File</button>
+          <span id="viewer-restricted-pill" class="badge badge-amber hidden">Download Blocked by Server (View-Only)</span>
+          <button id="viewer-close-btn" class="btn btn-ghost btn-sm" type="button">Close</button>
+        </div>
+      </div>
+
+      <div id="viewer-stage" class="viewer-stage">
+        <div id="viewer-watermark" class="viewer-watermark hidden"></div>
+        <div id="viewer-content" class="viewer-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

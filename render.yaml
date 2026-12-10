@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: trustvault
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: VAULT_MASTER_KEY
+        generateValue: true
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: trustvault-data
+      mountPath: /data
+      sizeGB: 1
