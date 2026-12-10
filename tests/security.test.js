@@ -130,39 +130,49 @@ describe('TrustVault Security Guarantees (G1-G5)', () => {
 
     // Attempt privilege escalation during registration
     const regAlice = await alice.req('POST', '/api/register', {
-      name: 'Alice',
-      email: 'alice@vault.test',
-      password: 'AlicePassword123',
-      role: 'ADMIN',
+      json: {
+        name: 'Alice',
+        email: 'alice@vault.test',
+        password: 'AlicePassword123',
+        role: 'ADMIN',
+      },
     });
     assert.equal(regAlice.status, 201);
     assert.equal(regAlice.json.role, 'USER');
 
     const regBob = await bob.req('POST', '/api/register', {
-      name: 'Bob',
-      email: 'bob@vault.test',
-      password: 'BobPassword123',
+      json: {
+        name: 'Bob',
+        email: 'bob@vault.test',
+        password: 'BobPassword123',
+      },
     });
     assert.equal(regBob.status, 201);
 
     const regCharlie = await charlie.req('POST', '/api/register', {
-      name: 'Charlie',
-      email: 'charlie@vault.test',
-      password: 'CharliePassword123',
+      json: {
+        name: 'Charlie',
+        email: 'charlie@vault.test',
+        password: 'CharliePassword123',
+      },
     });
     assert.equal(regCharlie.status, 201);
 
     // Wrong password rejected + logged
     const badLogin = await admin.req('POST', '/api/login', {
-      email: 'admin@vault.test',
-      password: 'WrongPassword',
+      json: {
+        email: 'admin@vault.test',
+        password: 'WrongPassword',
+      },
     });
     assert.equal(badLogin.status, 401);
 
     // Valid admin login
     const okAdmin = await admin.req('POST', '/api/login', {
-      email: 'admin@vault.test',
-      password: 'AdminPass123!',
+      json: {
+        email: 'admin@vault.test',
+        password: 'AdminPass123!',
+      },
     });
     assert.equal(okAdmin.status, 200);
     assert.equal(okAdmin.json.role, 'ADMIN');
@@ -170,8 +180,10 @@ describe('TrustVault Security Guarantees (G1-G5)', () => {
     // Logout destroys session server-side
     const tempClient = new CookieClient(baseUrl);
     await tempClient.req('POST', '/api/login', {
-      email: 'bob@vault.test',
-      password: 'BobPassword123',
+      json: {
+        email: 'bob@vault.test',
+        password: 'BobPassword123',
+      },
     });
     const savedCookie = tempClient._cookieHeader();
     assert.ok(savedCookie.includes('tv_session='));
@@ -211,11 +223,11 @@ describe('TrustVault Security Guarantees (G1-G5)', () => {
 
     // G4: Bob cannot share, revoke, delete, or read audit trail
     assert.equal(
-      (await bob.req('POST', `/api/documents/${docId}/share`, { email: 'charlie@vault.test', permission: 'VIEW' })).status,
+      (await bob.req('POST', `/api/documents/${docId}/share`, { json: { email: 'charlie@vault.test', permission: 'VIEW' } })).status,
       403
     );
     assert.equal(
-      (await bob.req('POST', `/api/documents/${docId}/revoke`, { email: 'charlie@vault.test' })).status,
+      (await bob.req('POST', `/api/documents/${docId}/revoke`, { json: { email: 'charlie@vault.test' } })).status,
       403
     );
     assert.equal((await bob.req('DELETE', `/api/documents/${docId}`)).status, 403);
@@ -223,8 +235,10 @@ describe('TrustVault Security Guarantees (G1-G5)', () => {
 
     // G3: Alice shares with Bob as VIEW only
     const grantView = await alice.req('POST', `/api/documents/${docId}/share`, {
-      email: 'bob@vault.test',
-      permission: 'VIEW',
+      json: {
+        email: 'bob@vault.test',
+        permission: 'VIEW',
+      },
     });
     assert.equal(grantView.status, 200);
     const viewOnlyToken = grantView.json.shareToken;
@@ -246,14 +260,16 @@ describe('TrustVault Security Guarantees (G1-G5)', () => {
 
     // G4: Bob with VIEW still cannot share or escalate his own access
     assert.equal(
-      (await bob.req('POST', `/api/documents/${docId}/share`, { email: 'bob@vault.test', permission: 'DOWNLOAD' })).status,
+      (await bob.req('POST', `/api/documents/${docId}/share`, { json: { email: 'bob@vault.test', permission: 'DOWNLOAD' } })).status,
       403
     );
 
     // Upgrade Bob to DOWNLOAD -> download now works, old share token is rotated/revoked
     const grantDl = await alice.req('POST', `/api/documents/${docId}/share`, {
-      email: 'bob@vault.test',
-      permission: 'DOWNLOAD',
+      json: {
+        email: 'bob@vault.test',
+        permission: 'DOWNLOAD',
+      },
     });
     assert.equal(grantDl.status, 200);
     const dlToken = grantDl.json.shareToken;
@@ -276,7 +292,9 @@ describe('TrustVault Security Guarantees (G1-G5)', () => {
     assert.equal(bobMeta.status, 200);
 
     const revoke = await alice.req('POST', `/api/documents/${docId}/revoke`, {
-      email: 'bob@vault.test',
+      json: {
+        email: 'bob@vault.test',
+      },
     });
     assert.equal(revoke.status, 200);
     assert.equal(revoke.json.revoked, true);
